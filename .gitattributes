@@ -1,0 +1,10 @@
+# ===== GitHub 语言统计配置 =====
+# 本仓库主体是 FastAPI 后端服务，pages/ 下是服务端渲染用的 HTML 视图。
+# 视图模板不计入语言占比，避免语言标签被 HTML 主导。
+
+pages/*.html linguist-detectable=false
+
+# 静态资源（CSS / 图标 / 上传示例）不计入
+static/css/** linguist-detectable=false
+static/img/** linguist-detectable=false
+static/uploads/** linguist-detectable=false
