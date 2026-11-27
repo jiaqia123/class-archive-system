@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="UDwF6vzoBHUpD33JspRsPc">
+<head data-page-node-id="VBKqEeWZ86NYFl93Qn89zQ">
+  <meta charset="UTF-8" data-page-node-id="ZTVEH8jx3N1A2jaCeymm3P">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="9F1IlVrpS4DIJSECFxhAk2">
+  <link rel="icon" type="image/svg+xml" href="/static/img/default_avatar.svg" data-page-node-id="Kh8mdAoBDlAgmN0yOAT3xc">
+  <title>我的档案 - 学生档案管理系统</title>
+  <link rel="stylesheet" href="/static/css/style.css" data-page-node-id="XMSWPU1NFzOnOrwwxT1mst">
+  <link rel="stylesheet" href="/static/css/layout.css" data-page-node-id="7eLzUcSEwGoszBnVH0UzpH">
+</head>
+<body data-page-node-id="KCFO50AoXYT9JoFLikPj0Z">
+  <div id="appShell" data-page-node-id="nN1FfEeKylKrFgBHPvWcI2"></div>
+  <script src="/static/js/common.js"></script>
+  <script>
+    (function () {
+      var u = CAS.requireLogin();
+      if (!u) return;
+      if (Number(u.role) !== CAS.ROLE.STUDENT) location.href = "admin_home.html";
+
+      var menus = [
+        { items: [
+          { key: "notices", ico: "📢", text: "班级通知", href: "student_notices.html" },
+          { key: "archive", ico: "📋", text: "我的档案", href: "student_archive.html" }
+        ]}
+      ];
+      CAS.renderLayout(menus, { active: "archive", title: "我的档案", crumb: "个人中心 / 我的档案" });
+
+      var content = document.getElementById("contentArea");
+      content.innerHTML =
+        '<div class="page-title">我的档案</div>' +
+        '<div class="card" style="max-width:760px">' +
+          '<div style="padding:16px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eef2f8">' +
+            '<div class="sec-title" style="margin:0">个人信息档案</div>' +
+            '<button class="btn btn-primary btn-sm" id="editBtn">✏️ 编辑可修改项</button>' +
+          '</div>' +
+          '<div id="archiveView" style="padding:8px 0 10px"></div>' +
+          '<div style="padding:0 20px 6px;color:#97a3b4;font-size:12px">' +
+            '注：学号、姓名、性别、出生日期、专业、班级由管理员统一维护，如需更正请联系管理员。' +
+          '</div>' +
+        '</div>';
+
+      var archive = null;
+
+      function render() {
+        var box = document.getElementById("archiveView");
+        if (!archive) { box.innerHTML = '<div class="empty"><div class="ico">📂</div>未找到档案信息</div>'; return; }
+        function dv(label, val, full) {
+          return '<div class="desc-item' + (full ? " full" : "") + '">' +
+            '<span class="desc-label">' + label + '</span><span class="desc-value">' + (val === null || val === undefined || val === "" ? '<span style="color:#c0c8d4">-</span>' : CAS.esc(String(val))) + '</span></div>';
+        }
+        var a = archive;
+        box.innerHTML =
+          '<div class="desc" style="border-top:1px solid #f0f3f9">' +
+            dv("学号", a.archive_account) +
+            dv("姓名", a.archive_real_name) +
+            dv("性别", a.archive_gender) +
+            dv("出生日期", CAS.fmtDateShort(a.archive_birthday)) +
+            dv("专业", a.archive_major) +
+            dv("班级", a.archive_class_name) +
+            dv("籍贯", a.archive_hometown) +
+            dv("宿舍号", a.archive_dorm) +
+            dv("联系电话", a.archive_phone) +
+            dv("档案编号", a.archive_id, true) +
+            (a.archive_remark ? dv("备注", a.archive_remark, true) : "") +
+          '</div>';
+      }
+
+      function load() {
+        var box = document.getElementById("archiveView");
+        box.innerHTML = '<div class="loading">档案加载中…</div>';
+        // 兼容新旧后端参数名（旧进程用 user_account，磁盘代码用 account），多余参数后端会忽略
+        CAS.api.get("/api/student/archive-by-account", { account: u.account, user_account: u.account })
+          .then(function (res) { archive = res.data; render(); })
+          .catch(function (e) {
+            if (e && e.status === 404) { archive = null; render(); }
+            else CAS.handleErr(e);
+          });
+      }
+
+      // 编辑可修改项：手机号、宿舍号、籍贯、备注
+      document.getElementById("editBtn").onclick = function () {
+        if (!archive) { CAS.err("档案不存在，无法编辑"); return; }
+        var a = archive;
+        CAS.openModal({
+          title: "编辑我的档案", okText: "保存修改", cancelText: "取消", size: "lg",
+          content:
+            '<p style="color:#97a3b4;font-size:12px;margin:-4px 0 14px">仅可修改以下字段；学号、姓名等基本信息由管理员维护。</p>' +
+            '<div class="form-row">' +
+              '<div class="field"><label>手机号</label><input class="input" id="e_phone" value="' + CAS.esc(a.archive_phone || "") + '" maxlength="11" placeholder="请输入11位手机号"></div>' +
+              '<div class="field"><label>宿舍号</label><input class="input" id="e_dorm" value="' + CAS.esc(a.archive_dorm || "") + '" placeholder="如：3栋502"></div>' +
+            '</div>' +
+            '<div class="form-row">' +
+              '<div class="field"><label>籍贯</label><input class="input" id="e_home" value="' + CAS.esc(a.archive_hometown || "") + '" placeholder="如：广东省广州市"></div>' +
+              '<div class="field"><label>备注</label><input class="input" id="e_remark" value="' + CAS.esc(a.archive_remark || "") + '" placeholder="选填"></div>' +
+            '</div>',
+          onOk: function (h) {
+            var body = {};
+            var phone = document.getElementById("e_phone").value.trim();
+            if (phone && !/^\d{11}$/.test(phone)) { CAS.err("手机号需为11位数字"); return; }
+            body.new_phone = phone;
+            body.new_dorm = document.getElementById("e_dorm").value.trim();
+            body.new_hometown = document.getElementById("e_home").value.trim();
+            body.new_remark = document.getElementById("e_remark").value.trim();
+            if (!body.new_phone && !body.new_dorm && !body.new_hometown && !body.new_remark) {
+              CAS.err("请至少填写一项修改内容"); return;
+            }
+            h.btn.disabled = true;
+            CAS.api.put("/api/student/archive?archive_id=" + a.archive_id, body)
+              .then(function () { CAS.ok("档案更新成功"); load(); h.done(); })
+              .catch(function (e) { CAS.handleErr(e); h.btn.disabled = false; });
+          }
+        });
+      };
+
+      load();
+    })();
+  </script>
+</body>
+</html>

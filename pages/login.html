@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="YumqM6HblnLsulDzxSBbWs">
+<head data-page-node-id="PDUwPklkFOGrqoGxjvmA5C">
+  <meta charset="UTF-8" data-page-node-id="030jekRNEi3RbMaOgyHLGn">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="4f0MHyfPfcx0QbCrEZXRgO">
+  <link rel="icon" type="image/svg+xml" href="/static/img/default_avatar.svg">
+  <title>登录 - 学生档案管理系统</title>
+  <link rel="stylesheet" href="/static/css/style.css" data-page-node-id="YLoy12ThCUGEH5djhGECxf">
+  <link rel="stylesheet" href="/static/css/layout.css" data-page-node-id="wg6Dq6VWHSDpxrkrKBAXQL">
+</head>
+<body class="login-body" data-page-node-id="Xq4IyPomqUvw4HVEEPpRbe">
+  <div class="login-card" data-page-node-id="NDjatr2BsLxDU2iu6SDGkK">
+    <div class="login-head" data-page-node-id="H9NTXGDufxRAhZ60JzeV9E">
+      <div class="logo" data-page-node-id="yA98xyOmdqwr4lPl4BTEgK">🎓</div>
+      <h1 data-page-node-id="9cz90pGr2qrHkE8yH1ByIp">学生档案管理系统</h1>
+      <p data-page-node-id="P4kRIM0TCsLxLdAEPRCTBO">欢迎登录 · Class Archive Management</p>
+    </div>
+    <form id="loginForm" novalidate data-page-node-id="wX7gyrq1vQUQ4deTKUMsky">
+      <div class="field" data-page-node-id="QkKp7jeUPGZ8XPJEO2Bcf2">
+        <label for="account" data-page-node-id="HnUF6B3E51MYIp3uzrkRyb">学号 / 账号 <span class="req" data-page-node-id="IESFps74JesDkOpSrcjv8K">*</span></label>
+        <input class="input" type="text" id="account" placeholder="请输入学号或工号" autocomplete="username" data-page-node-id="aUXcT1akb225aQzHNYwspK">
+      </div>
+      <div class="field" data-page-node-id="8Wizsnka2ZNeJdb5C3AnPY">
+        <label for="password" data-page-node-id="oadbI7DMOnYSqOM0QzlstR">密码 <span class="req" data-page-node-id="4Iag1ka1hePUBVDi3ZvwGX">*</span></label>
+        <input class="input" type="password" id="password" placeholder="请输入密码（初始密码 123456）" autocomplete="current-password" data-page-node-id="wQWdUbeGCBm5G2fsgFyCoe">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="loginBtn" style="padding:11px;font-size:15px" data-page-node-id="qGynqFAdOtF2j4iqSzJkjj">登 录</button>
+    </form>
+    <div class="login-foot" data-page-node-id="y4D6agFoxy1fTTBWM2FEtL">学生默认密码 123456 · 首次登录后请及时修改密码</div>
+  </div>
+
+  <script src="/static/js/common.js"></script>
+  <script>
+    (function () {
+      // 已登录则直接进入对应角色
+      var u = CAS.getUser();
+      if (u && u.user_id) {
+        location.replace(Number(u.role) === CAS.ROLE.ADMIN ? "admin_home.html" : "student_notices.html");
+        return;
+      }
+      var btn = document.getElementById("loginBtn");
+      var accountEl = document.getElementById("account");
+      var pwdEl = document.getElementById("password");
+
+      document.getElementById("loginForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var account = accountEl.value.trim();
+        var password = pwdEl.value;
+        if (!account) { CAS.err("请输入账号"); accountEl.focus(); return; }
+        if (!password) { CAS.err("请输入密码"); pwdEl.focus(); return; }
+
+        btn.disabled = true;
+        btn.textContent = "登录中...";
+        CAS.api.post("/api/auth/login", { account: account, password: password })
+          .then(function (res) {
+            var d = res.data;
+            var role = Number(d.role);
+            CAS.setUser({
+              user_id: d.user_id,
+              account: d.account || account,
+              role: role,
+              avatar: d.avatar || ""
+            });
+            CAS.ok("登录成功，正在跳转...");
+            var home = (role === CAS.ROLE.ADMIN) ? "admin_home.html" : "student_notices.html";
+            setTimeout(function () { location.href = home; }, 400);
+          })
+          .catch(function (e) {
+            CAS.err(e && e.message ? e.message : "账号或密码错误");
+            btn.disabled = false;
+            btn.textContent = "登 录";
+          });
+      });
+    })();
+  </script>
+</body>
+</html>

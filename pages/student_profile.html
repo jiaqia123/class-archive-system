@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="a2YcfgewubJoqlRZLxbRL9">
+<head data-page-node-id="j3lmxJ94U2wRQdaWend87v">
+  <meta charset="UTF-8" data-page-node-id="W81lJuqUOzbxQKpChDLWqn">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="92CWGxcgcofhxziIb8r8S7">
+  <link rel="icon" type="image/svg+xml" href="/static/img/default_avatar.svg">
+  <title>页面已迁移 - 学生档案管理系统</title>
+</head>
+<body data-page-node-id="Z3MqqYD7UzCRWCGQacQbYx">
+  <!-- 「我的资料」已迁移至右上角头像下拉的「个人信息」弹窗（common.js openProfileModal）。
+       本页仅作兼容跳转，避免旧链接 404。 -->
+  <script src="/static/js/common.js"></script>
+  <script>
+    (function () {
+      var u = CAS.requireLogin();
+      if (!u) return;
+      location.replace(Number(u.role) === CAS.ROLE.ADMIN ? "admin_home.html" : "student_notices.html");
+    })();
+  </script>
+</body>
+</html>

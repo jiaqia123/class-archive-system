@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="VWjFMMFCMn9eBwM2wiTRI6">
+<head data-page-node-id="a6dHbJMokxw39ZG0AhZlFP">
+  <meta charset="UTF-8" data-page-node-id="kbwCbksla4HHThPFPipi9g">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="yPztApDrK8tpNDdBL0mh3C">
+  <link rel="icon" type="image/svg+xml" href="/static/img/default_avatar.svg">
+  <title>工作台 - 学生档案管理系统</title>
+  <link rel="stylesheet" href="/static/css/style.css" data-page-node-id="y2J1bl6r5ZniZziB0nr3xm">
+  <link rel="stylesheet" href="/static/css/layout.css" data-page-node-id="XHCQgRuZhFMuGk4ht6yG4K">
+</head>
+<body data-page-node-id="vC6XbEU1ZYH9EA5pHGUEZd">
+  <div id="appShell" data-page-node-id="C8ieUZTUu6UqExHiINeBl9"></div>
+  <script src="/static/js/common.js"></script>
+  <script>
+    (function () {
+      var u = CAS.requireLogin();
+      if (!u) return;
+      if (Number(u.role) !== CAS.ROLE.ADMIN) location.href = "student_notices.html";
+
+      var menus = [
+        { group: "档案管理",
+          items: [
+            { key: "home", ico: "🏠", text: "工作台", href: "admin_home.html" },
+            { key: "archives", ico: "📁", text: "档案管理", href: "admin_archives.html" },
+            { key: "students", ico: "👥", text: "学生账号", href: "admin_students.html" }
+          ]},
+        { group: "信息发布",
+          items: [
+            { key: "notices", ico: "📢", text: "通知管理", href: "admin_notices.html" }
+          ]}
+      ];
+      CAS.renderLayout(menus, { active: "home", title: "工作台", crumb: "首页 / 工作台" });
+
+      var content = document.getElementById("contentArea");
+      content.innerHTML =
+        '<div class="welcome-banner">' +
+          '<h2>👋 欢迎回来，管理员 ' + CAS.esc(u.account) + '</h2>' +
+          '<p>这里是学生档案管理系统工作台，您可以快速进行档案管理、学生账号与通知发布等操作。</p>' +
+        '</div>' +
+        '<div class="stat-grid" id="statGrid" style="margin-bottom:22px"></div>' +
+        '<div class="page-title" style="margin-top:6px">快捷操作</div>' +
+        '<div class="quick-grid">' +
+          '<a class="quick-card" href="admin_archives.html"><div class="q-ico">📁</div><div class="q-name">档案管理</div><div class="q-desc">新增 / 编辑 / 删除学生档案</div></a>' +
+          '<a class="quick-card" href="admin_students.html"><div class="q-ico">👥</div><div class="q-name">学生账号</div><div class="q-desc">添加账号、重置密码、删除</div></a>' +
+          '<a class="quick-card" href="admin_notices.html"><div class="q-ico">📢</div><div class="q-name">通知管理</div><div class="q-desc">发布 / 编辑 / 删除班级通知</div></a>' +
+          '<a class="quick-card" href="admin_archives.html#import"><div class="q-ico">📥</div><div class="q-name">批量导入</div><div class="q-desc">按 Excel 模板批量导入档案</div></a>' +
+        '</div>' +
+        '<div class="page-title" style="margin-top:24px">班级人数统计</div>' +
+        '<div class="card" style="max-width:640px">' +
+          '<div class="table-wrap"><table class="table">' +
+            '<thead><tr><th style="width:70px">序号</th><th>班级</th><th style="width:120px">学生人数</th></tr></thead>' +
+            '<tbody id="classTbody"><tr><td colspan="3"><div class="loading">统计中…</div></td></tr></tbody>' +
+          '</table></div>' +
+        '</div>';
+
+      // 统计概览
+      var sg = document.getElementById("statGrid");
+      sg.innerHTML =
+        '<div class="stat-card"><div class="s-ico bg-blue-light">🧑‍🎓</div><div id="stArchive" class="s-wrap"><div class="s-num">-</div><div class="s-label">已建档案（学生）</div></div></div>' +
+        '<div class="stat-card"><div class="s-ico bg-orange-light">🏫</div><div id="stClass" class="s-wrap"><div class="s-num">-</div><div class="s-label">涉及班级</div></div></div>' +
+        '<div class="stat-card"><div class="s-ico bg-green-light">👥</div><div id="stAccount" class="s-wrap"><div class="s-num">-</div><div class="s-label">学生账号</div></div></div>';
+
+      // 拉取班级统计（接口返回全部分班人数）
+      CAS.api.get("/api/admin/stats/class-count").then(function (res) {
+        var rows = res["分班"] || res.data || [];
+        var total = 0, classes = new Set();
+        rows.forEach(function (r) { total += Number(r["班级人数"] != null ? r["班级人数"] : r.count || 0); classes.add(r.class_name); });
+        document.querySelector("#stArchive .s-num").textContent = total || 0;
+        document.querySelector("#stClass .s-num").textContent = classes.size || 0;
+        // 渲染班级明细表
+        var tb = document.getElementById("classTbody");
+        if (!rows.length) { tb.innerHTML = '<tr><td colspan="3"><div class="empty"><div class="ico">🏫</div>暂无班级数据</div></td></tr>'; return; }
+        tb.innerHTML = rows.map(function (r, i) {
+          var n = Number(r["班级人数"] != null ? r["班级人数"] : r.count || 0);
+          return '<tr><td>' + (i + 1) + '</td><td><span class="badge badge-blue">' + CAS.esc(r.class_name) + '</span></td>' +
+            '<td><b>' + n + '</b> 人</td></tr>';
+        }).join("");
+      }).catch(function (e) {
+        document.querySelector("#stArchive .s-num").textContent = "0";
+        document.querySelector("#stClass .s-num").textContent = "0";
+        document.getElementById("classTbody").innerHTML = '<tr><td colspan="3"><div class="empty">暂无班级数据</div></td></tr>';
+        // 400 = 后端"没有学生"（档案表为空，属正常情况，静默显示占位，不弹提示）；404 同理
+        if (e && e.status !== 400 && e.status !== 404) CAS.handleErr(e);
+      });
+      // 学生账号数：后端固定每页 5 条且不返回总数，前端逐页累计直至取完
+      (function countAccounts() {
+        var PAGE_SIZE = 5, MAX_PAGES = 1000; // MAX_PAGES 防止异常数据导致死循环
+        function fetchPage(page, acc) {
+          CAS.api.get("/api/admin/students", { page: page }).then(function (res) {
+            var list = res.data || [];
+            acc += list.length;
+            if (list.length < PAGE_SIZE || page >= MAX_PAGES) {
+              document.querySelector("#stAccount .s-num").textContent = acc;
+            } else {
+              fetchPage(page + 1, acc);
+            }
+          }).catch(function (e) {
+            if (e.status !== 400 && e.status !== 404) CAS.handleErr(e);
+            document.querySelector("#stAccount .s-num").textContent = acc;
+          });
+        }
+        fetchPage(1, 0);
+      })();
+    })();
+  </script>
+</body>
+</html>

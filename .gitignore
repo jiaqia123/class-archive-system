@@ -1,0 +1,44 @@
+# ===== macOS =====
+.DS_Store
+._*
+
+# ===== IDE =====
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+venv/
+.venv/
+env/
+ENV/
+
+# ===== WorkBuddy 工作目录（含对话记录，不上传）=====
+.workbuddy/
+
+# ===== 机密 =====
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets.*
+
+# ===== 日志 =====
+*.log
+logs/
+
+# 注意：不要排除 static/ 和 download/，
+# 代码里用了相对路径 FileResponse("download/学生信息统计表.xlsx")，
+# 这两个目录必须保留，否则接口会 404。

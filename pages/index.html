@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/svg+xml" href="/static/img/default_avatar.svg">
+  <title>学生档案管理系统</title>
+  <script src="/static/js/common.js"></script>
+  <script>
+    (function () {
+      var u = CAS.getUser();
+      if (u && u.user_id) {
+        location.replace(Number(u.role) === CAS.ROLE.ADMIN ? "admin_home.html" : "student_notices.html");
+      } else {
+        location.replace("login.html");
+      }
+    })();
+  </script>
+</head>
+<body>
+  <p style="font-family:sans-serif;text-align:center;margin-top:30vh;color:#6b7a8f">正在跳转，请稍候…</p>
+</body>
+</html>

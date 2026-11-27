@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/svg+xml" href="/static/img/default_avatar.svg">
+  <title>班级通知 - 学生档案管理系统</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+</head>
+<body>
+  <div id="appShell"></div>
+  <script src="/static/js/common.js"></script>
+  <script>
+    (function () {
+      var u = CAS.requireLogin();
+      if (!u) return;
+      if (Number(u.role) !== CAS.ROLE.STUDENT) location.href = "admin_home.html";
+
+      var menus = [
+        { items: [
+          { key: "notices", ico: "📢", text: "班级通知", href: "student_notices.html" },
+          { key: "archive", ico: "📋", text: "我的档案", href: "student_archive.html" }
+        ]}
+      ];
+      CAS.renderLayout(menus, { active: "notices", title: "班级通知", crumb: "首页 / 班级通知" });
+
+      var content = document.getElementById("contentArea");
+      // 后端 /api/notices 一次性返回全部通知，前端本地分页（通知数量通常不大）
+      var SIZE = 8;
+      var all = [];
+      var page = 1;
+
+      content.innerHTML =
+        '<div class="page-title">班级通知</div>' +
+        '<div class="card"><div id="noticeList"></div><div id="pager" class="pagination" style="padding:0 18px 14px"></div></div>';
+
+      function renderList() {
+        var box = document.getElementById("noticeList");
+        if (!all.length) { box.innerHTML = '<div class="empty"><div class="ico">📭</div>暂无通知</div>'; return; }
+        var list = all.slice((page - 1) * SIZE, page * SIZE);
+        var html = list.map(function (n) {
+          return '<div class="notice-item" data-id="' + n.notice_id + '">' +
+            '<div class="t"><span>' + CAS.esc(n.notice_title) + '</span><span class="time">' + CAS.fmtDate(n.notice_time) + '</span></div>' +
+            '<div class="pre">' + CAS.esc((n.notice_content || "").slice(0, 60)) + '</div>' +
+            '</div>';
+        }).join("");
+        box.innerHTML = html;
+        box.querySelectorAll(".notice-item").forEach(function (el) {
+          el.onclick = function () { viewDetail(parseInt(el.getAttribute("data-id"), 10)); };
+        });
+        CAS.renderPager(document.getElementById("pager"), { page: page, size: SIZE, total: all.length }, function (p) { page = p; renderList(); });
+      }
+
+      function load() {
+        var box = document.getElementById("noticeList");
+        box.innerHTML = '<div class="loading">加载中…</div>';
+        CAS.api.get("/api/notices").then(function (res) {
+          all = (res.data || []).slice().sort(function (a, b) {
+            return String(b.notice_time).localeCompare(String(a.notice_time));
+          });
+          page = 1;
+          renderList();
+        }).catch(function (e) {
+          if (e && e.status === 404) { all = []; renderList(); }
+          else { CAS.handleErr(e); box.innerHTML = '<div class="empty">加载失败</div>'; }
+        });
+      }
+
+      function viewDetail(id) {
+        CAS.api.get("/api/notices/" + id).then(function (res) {
+          var n = res.data;
+          CAS.openModal({
+            title: "通知详情", size: "lg", okText: "我知道了", cancelText: "",
+            content:
+              '<div style="margin-bottom:10px"><b style="font-size:16px">' + CAS.esc(n.notice_title) + '</b></div>' +
+              '<div style="color:#97a3b4;font-size:12px;margin-bottom:14px">发布时间：' + CAS.fmtDate(n.notice_time) +
+              (n.notice_update_time ? '　最后更新：' + CAS.fmtDate(n.notice_update_time) : "") + '</div>' +
+              '<div style="line-height:1.9;white-space:pre-wrap">' + CAS.esc(n.notice_content || "") + '</div>'
+          });
+        }).catch(CAS.handleErr);
+      }
+
+      load();
+    })();
+  </script>
+</body>
+</html>

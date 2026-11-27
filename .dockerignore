@@ -1,0 +1,24 @@
+# 版本控制与 IDE 配置
+.git
+.gitignore
+.idea
+.vscode
+.DS_Store
+
+# WorkBuddy 工作目录
+.workbuddy
+
+# Python 缓存
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+
+# 虚拟环境（如果本地有）
+venv
+.venv
+env
+
+# 注意：不要排除 static/ 和 download/，
+# 代码里用了相对路径 FileResponse("download/学生信息统计表.xlsx")，
+# 这两个目录必须打进镜像。

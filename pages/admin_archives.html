@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="SZwITOFVWPSs1UoR54a0dS">
+<head data-page-node-id="ZL1X2v1AHCKOsl1Wd59DdE">
+  <meta charset="UTF-8" data-page-node-id="iRep2gGJB6DVqrXAT0hGs1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="BamcwtmPxLyS1jCABb4ABZ">
+  <link rel="icon" type="image/svg+xml" href="/static/img/default_avatar.svg">
+  <title>档案管理 - 学生档案管理系统</title>
+  <link rel="stylesheet" href="/static/css/style.css" data-page-node-id="UtimxWuV8RZfd2VapgvbrB">
+  <link rel="stylesheet" href="/static/css/layout.css" data-page-node-id="F0rZxM3r2BQzXl6GJJ4K5t">
+</head>
+<body data-page-node-id="2gK2VOSYsfOsdktqfOtbZj">
+  <div id="appShell" data-page-node-id="2xH8CrqeJmD8NNprhSsGxq"></div>
+  <script src="/static/js/common.js"></script>
+  <script>
+    (function () {
+      var u = CAS.requireLogin();
+      if (!u) return;
+      if (Number(u.role) !== CAS.ROLE.ADMIN) location.href = "student_notices.html";
+
+      var menus = [
+        { group: "档案管理",
+          items: [
+            { key: "home", ico: "🏠", text: "工作台", href: "admin_home.html" },
+            { key: "archives", ico: "📁", text: "档案管理", href: "admin_archives.html" },
+            { key: "students", ico: "👥", text: "学生账号", href: "admin_students.html" }
+          ]},
+        { group: "信息发布",
+          items: [
+            { key: "notices", ico: "📢", text: "通知管理", href: "admin_notices.html" }
+          ]}
+      ];
+      CAS.renderLayout(menus, { active: "archives", title: "档案管理", crumb: "档案管理 / 学生档案" });
+
+      var content = document.getElementById("contentArea");
+      var SIZE = 8;
+      var all = [];
+      var page = 1;
+      var keyword = "";
+
+      content.innerHTML =
+        '<div class="page-title">学生档案</div>' +
+        '<div class="card">' +
+          '<div class="toolbar" style="padding:16px 18px 0">' +
+            '<input class="input" id="kw" placeholder="搜索：学号 / 姓名 / 班级 / 专业" style="max-width:280px">' +
+            '<button class="btn" id="searchBtn">🔍 搜索</button>' +
+            '<div class="spacer"></div>' +
+            '<button class="btn btn-warning" id="dlBtn">⬇ 下载导入模板</button>' +
+            '<button class="btn btn-success" id="exportBtn">⬇ 导出档案</button>' +
+            '<button class="btn" id="importBtn">📥 批量导入</button>' +
+            '<button class="btn btn-primary" id="addBtn">＋ 新增档案</button>' +
+            '<input type="file" id="importFile" accept=".xlsx,.xls" style="display:none">' +
+          '</div>' +
+          '<div class="table-wrap" style="padding:0 6px">' +
+            '<table class="table"><thead><tr>' +
+              '<th>学号</th><th>姓名</th><th>性别</th><th>出生日期</th><th>专业</th><th>班级</th><th>宿舍号</th><th>联系电话</th><th style="width:170px">操作</th>' +
+            '</tr></thead><tbody id="tbody"></tbody></table>' +
+          '</div>' +
+          '<div id="pager" class="pagination" style="padding:0 18px 14px"></div>' +
+        '</div>';
+
+      function filtered() {
+        if (!keyword) return all;
+        var k = keyword.toLowerCase();
+        return all.filter(function (a) {
+          return [a.archive_account, a.archive_real_name, a.archive_class_name, a.archive_major]
+            .some(function (v) { return v && String(v).toLowerCase().indexOf(k) >= 0; });
+        });
+      }
+
+      function render() {
+        var list = filtered();
+        var tbody = document.getElementById("tbody");
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="9"><div class="empty"><div class="ico">📭</div>' + (keyword ? "未找到匹配的档案" : "暂无档案数据") + '</div></td></tr>';
+          document.getElementById("pager").innerHTML = "";
+          return;
+        }
+        var rows = list.slice((page - 1) * SIZE, page * SIZE);
+        tbody.innerHTML = rows.map(function (a) {
+          return '<tr>' +
+            '<td>' + CAS.esc(a.archive_account) + '</td>' +
+            '<td><b>' + CAS.esc(a.archive_real_name) + '</b></td>' +
+            '<td>' + (a.archive_gender === "女" ? "女" : "男") + '</td>' +
+            '<td>' + CAS.fmtDateShort(a.archive_birthday) + '</td>' +
+            '<td>' + CAS.esc(a.archive_major) + '</td>' +
+            '<td><span class="badge badge-blue">' + CAS.esc(a.archive_class_name) + '</span></td>' +
+            '<td>' + CAS.esc(a.archive_dorm || "-") + '</td>' +
+            '<td>' + CAS.esc(a.archive_phone || "-") + '</td>' +
+            '<td class="op">' +
+              '<button class="btn btn-link btn-sm" data-act="view" data-id="' + a.archive_id + '">查看</button>' +
+              '<button class="btn btn-link btn-sm" data-act="edit" data-id="' + a.archive_id + '" data-account="' + CAS.esc(a.archive_account) + '">编辑</button>' +
+              '<button class="btn btn-link btn-sm" data-act="del" data-id="' + a.archive_id + '" style="color:#e5484d">删除</button>' +
+            '</td>' +
+          '</tr>';
+        }).join("");
+        // 事件
+        tbody.querySelectorAll("button[data-act]").forEach(function (b) {
+          var id = parseInt(b.getAttribute("data-id"), 10);
+          var act = b.getAttribute("data-act");
+          b.onclick = function () {
+            if (act === "view") viewDetail(id);
+            else if (act === "edit") editArchive(id);
+            else if (act === "del") delArchive(id);
+          };
+        });
+        CAS.renderPager(document.getElementById("pager"), { page: page, size: SIZE, total: list.length }, function (p) { page = p; render(); });
+      }
+
+      function load() {
+        var tbody = document.getElementById("tbody");
+        tbody.innerHTML = '<tr><td colspan="9"><div class="loading">档案加载中…</div></td></tr>';
+        CAS.api.get("/api/admin/archives", { page: 1, step: 100000 }).then(function (res) {
+          all = res.data || [];
+          page = 1;
+          render();
+        }).catch(function (e) { CAS.handleErr(e); tbody.innerHTML = '<tr><td colspan="9"><div class="empty">加载失败</div></td></tr>'; });
+      }
+
+      /* ---- 新增 ---- */
+      function openAdd() {
+        CAS.openModal({
+          title: "新增学生档案", size: "lg", okText: "保存", cancelText: "取消",
+          content:
+            '<div class="form-row">' +
+              '<div class="field"><label>学号 <span class="req">*</span></label><input class="input" id="a_account" placeholder="需先在学生账号中创建"></div>' +
+              '<div class="field"><label>姓名 <span class="req">*</span></label><input class="input" id="a_name"></div>' +
+            '</div>' +
+            '<div class="form-row">' +
+              '<div class="field"><label>性别</label><select class="input" id="a_gender"><option value="男">男</option><option value="女">女</option></select></div>' +
+              '<div class="field"><label>出生日期 <span class="req">*</span></label><input class="input" type="date" id="a_birth"></div>' +
+            '</div>' +
+            '<div class="form-row">' +
+              '<div class="field"><label>专业 <span class="req">*</span></label><input class="input" id="a_major"></div>' +
+              '<div class="field"><label>班级 <span class="req">*</span></label><input class="input" id="a_class" placeholder="如：2023级软件1班"></div>' +
+            '</div>',
+          onOk: function (h) {
+            var body = {
+              archive_account: document.getElementById("a_account").value.trim(),
+              archive_real_name: document.getElementById("a_name").value.trim(),
+              archive_gender: document.getElementById("a_gender").value,
+              archive_birthday: document.getElementById("a_birth").value,
+              archive_major: document.getElementById("a_major").value.trim(),
+              archive_class_name: document.getElementById("a_class").value.trim()
+            };
+            if (!body.archive_account) return CAS.err("请输入学号");
+            if (!body.archive_real_name) return CAS.err("请输入姓名");
+            if (!body.archive_birthday) return CAS.err("请选择出生日期");
+            if (!body.archive_major) return CAS.err("请输入专业");
+            if (!body.archive_class_name) return CAS.err("请输入班级");
+            h.btn.disabled = true;
+            CAS.api.post("/api/admin/archives", body).then(function () {
+              CAS.ok("档案新增成功"); h.done(); load();
+            }).catch(function (e) { CAS.handleErr(e); h.btn.disabled = false; });
+          }
+        });
+      }
+
+      /* ---- 查看详情 ---- */
+      function viewDetail(id) {
+        CAS.api.get("/api/admin/archives/" + id).then(function (res) {
+          var a = res.data;
+          function it(l, v) { return '<div class="desc-item' + (l === "备注" ? " full" : "") + '"><span class="desc-label">' + l + '</span><span class="desc-value">' + (v ? CAS.esc(String(v)) : '<span style="color:#c0c8d4">-</span>') + '</span></div>'; }
+          CAS.openModal({
+            title: "档案详情 · " + CAS.esc(a.archive_real_name), size: "lg", okText: "关闭", cancelText: "",
+            content: '<div class="desc">' +
+              it("学号", a.archive_account) + it("姓名", a.archive_real_name) +
+              it("性别", a.archive_gender) + it("出生日期", CAS.fmtDateShort(a.archive_birthday)) +
+              it("专业", a.archive_major) + it("班级", a.archive_class_name) +
+              it("籍贯", a.archive_hometown) + it("宿舍号", a.archive_dorm) +
+              it("联系电话", a.archive_phone) + it("档案编号", a.archive_id) +
+              it("备注", a.archive_remark) +
+            '</div>'
+          });
+        }).catch(CAS.handleErr);
+      }
+
+      /* ---- 编辑 ---- */
+      function editArchive(id) {
+        CAS.api.get("/api/admin/archives/" + id).then(function (res) {
+          var a = res.data;
+          CAS.openModal({
+            title: "编辑档案 · " + CAS.esc(a.archive_real_name), size: "lg", okText: "保存修改", cancelText: "取消",
+            content:
+              '<p style="color:#97a3b4;font-size:12px;margin:-2px 0 12px">学号不可修改，档案按学号更新（账号：<b>' + CAS.esc(a.archive_account) + '</b>）。</p>' +
+              '<div class="form-row">' +
+                '<div class="field"><label>姓名</label><input class="input" id="u_name" value="' + CAS.esc(a.archive_real_name || "") + '"></div>' +
+                '<div class="field"><label>性别</label><select class="input" id="u_gender"><option value="男"' + (a.archive_gender !== "女" ? " selected" : "") + '>男</option><option value="女"' + (a.archive_gender === "女" ? " selected" : "") + '>女</option></select></div>' +
+              '</div>' +
+              '<div class="form-row">' +
+                '<div class="field"><label>出生日期</label><input class="input" type="date" id="u_birth" value="' + CAS.fmtDateShort(a.archive_birthday) + '"></div>' +
+                '<div class="field"><label>专业</label><input class="input" id="u_major" value="' + CAS.esc(a.archive_major || "") + '"></div>' +
+              '</div>' +
+              '<div class="form-row">' +
+                '<div class="field"><label>班级</label><input class="input" id="u_class" value="' + CAS.esc(a.archive_class_name || "") + '"></div>' +
+                '<div class="field"><label>籍贯</label><input class="input" id="u_home" value="' + CAS.esc(a.archive_hometown || "") + '"></div>' +
+              '</div>' +
+              '<div class="form-row">' +
+                '<div class="field"><label>宿舍号</label><input class="input" id="u_dorm" value="' + CAS.esc(a.archive_dorm || "") + '"></div>' +
+                '<div class="field"><label>联系电话</label><input class="input" id="u_phone" value="' + CAS.esc(a.archive_phone || "") + '" maxlength="11"></div>' +
+              '</div>' +
+              '<div class="field"><label>备注</label><textarea class="input" id="u_remark" rows="2">' + CAS.esc(a.archive_remark || "") + '</textarea></div>',
+            onOk: function (h) {
+              var body = {};
+              var phone = document.getElementById("u_phone").value.trim();
+              if (phone && !/^\d{11}$/.test(phone)) { CAS.err("手机号需为11位数字"); return; }
+              var map = {
+                archive_real_name: "u_name", archive_gender: "u_gender", archive_birthday: "u_birth",
+                archive_major: "u_major", archive_class_name: "u_class", archive_hometown: "u_home",
+                archive_dorm: "u_dorm", archive_phone: "u_phone", archive_remark: "u_remark"
+              };
+              Object.keys(map).forEach(function (k) { body[k] = document.getElementById(map[k]).value.trim(); });
+              h.btn.disabled = true;
+              CAS.api.put("/api/admin/archives/" + encodeURIComponent(a.archive_account), body).then(function () {
+                CAS.ok("档案修改成功"); h.done(); load();
+              }).catch(function (e) { CAS.handleErr(e); h.btn.disabled = false; });
+            }
+          });
+        }).catch(CAS.handleErr);
+      }
+
+      /* ---- 删除 ---- */
+      function delArchive(id) {
+        CAS.confirmBox("删除档案", "删除后不可恢复，确定删除该学生档案吗？", function () {
+          CAS.api.del("/api/admin/archives/" + id).then(function () { CAS.ok("删除成功"); load(); }).catch(CAS.handleErr);
+        }, { okText: "删除" });
+      }
+
+      /* ---- 下载模板 / 导入 ---- */
+      document.getElementById("dlBtn").onclick = function () {
+        // 用隐藏 a 标签触发下载
+        // 注：后端 /api/admin/archives/import-template 会被先注册的
+        //     GET /api/admin/archives/{id} 路由截获（id 为 int 导致 422），
+        //     故改走静态目录下的同一份模板文件，无需改动后端。
+        var a = document.createElement("a");
+        a.href = "/static/download/学生信息统计表.xlsx";
+        a.download = "学生信息统计表.xlsx";
+        document.body.appendChild(a); a.click(); a.remove();
+      };
+      // 导出所有学生档案（后端 GET /api/admin/archives/export，格式与导入模板一致，可再次导入）
+      // 注：需后端已添加 export 接口（且注册在 /api/admin/archives/{id} 之前），否则下载会得到 422 错误
+      document.getElementById("exportBtn").onclick = function () {
+        var a = document.createElement("a");
+        a.href = "/api/admin/archives/export";
+        a.download = "学生信息统计表_导出.xlsx";
+        document.body.appendChild(a); a.click(); a.remove();
+      };
+      /* 批量导入引导弹窗：页内「批量导入」按钮与工作台 #import 快捷入口共用，保证两处效果一致 */
+      function openImportGuide() {
+        CAS.openModal({
+          title: "批量导入学生档案", okText: "选择 Excel 文件", cancelText: "取消",
+          content:
+            '<div style="font-size:14px;color:#445;line-height:1.9">' +
+              '1. 点击「⬇ 下载导入模板」获取模板，按模板填写学生信息；<br>' +
+              '2. 导入时：档案存在的自动更新，档案缺失的自动补建，学号不存在的学生将自动创建账号（初始密码 123456）并建档。<br>' +
+              '3. 点击下方按钮选择填写好的 Excel 文件（.xlsx/.xls）开始导入。' +
+            '</div>',
+          onOk: function (h) { h.done(); document.getElementById("importFile").click(); }
+        });
+      }
+      document.getElementById("importBtn").onclick = openImportGuide;
+      document.getElementById("importFile").onchange = function () {
+        var f = this.files[0];
+        if (!f) return;
+        if (!/\.(xlsx|xls)$/i.test(f.name)) { CAS.err("请选择 Excel 文件(.xlsx/.xls)"); this.value = ""; return; }
+        CAS.confirmBox("批量导入", "将按模板读取并批量导入学生档案：档案存在的自动更新，档案缺失的自动补建；学号不存在的学生将自动创建账号（初始密码 123456）并建档。是否继续？", function () {
+          var fd = new FormData();
+          fd.append("file", f);
+          CAS.api.upload("/api/admin/archives/import", fd).then(function (res) {
+            // 后端返回 data: { 已添加数量, 已修改数量, 上传失败数量 }
+            var d = (res && res.data) || {};
+            var add = d["已添加数量"] || 0;
+            var chg = d["已修改数量"] || 0;
+            var fail = d["上传失败数量"] || 0;
+            var tip = "批量上传成功，新增档案 " + add + " 条（含自动创建的学生账号），修改 " + chg + " 条，失败 " + fail + " 条";
+            if (fail > 0) CAS.info(tip); else CAS.ok(tip);
+            load();
+          }).catch(CAS.handleErr);
+          document.getElementById("importFile").value = "";
+        }, { okText: "开始导入" });
+      };
+
+      /* ---- 搜索 ---- */
+      function doSearch() { keyword = document.getElementById("kw").value.trim(); page = 1; render(); }
+      document.getElementById("searchBtn").onclick = doSearch;
+      document.getElementById("kw").addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
+
+      document.getElementById("addBtn").onclick = openAdd;
+
+      load();
+
+      // 支持从工作台 #import 直达批量导入：复用同一个引导弹窗（浏览器禁止非用户手势打开文件选择框，故不走程序化 click）
+      if (location.hash === "#import") { openImportGuide(); }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/svg+xml" href="/static/img/default_avatar.svg">
+  <title>学生账号 - 学生档案管理系统</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+</head>
+<body>
+  <div id="appShell"></div>
+  <script src="/static/js/common.js"></script>
+  <script>
+    (function () {
+      var u = CAS.requireLogin();
+      if (!u) return;
+      if (Number(u.role) !== CAS.ROLE.ADMIN) location.href = "student_notices.html";
+
+      var menus = [
+        { group: "档案管理",
+          items: [
+            { key: "home", ico: "🏠", text: "工作台", href: "admin_home.html" },
+            { key: "archives", ico: "📁", text: "档案管理", href: "admin_archives.html" },
+            { key: "students", ico: "👥", text: "学生账号", href: "admin_students.html" }
+          ]},
+        { group: "信息发布",
+          items: [
+            { key: "notices", ico: "📢", text: "通知管理", href: "admin_notices.html" }
+          ]}
+      ];
+      CAS.renderLayout(menus, { active: "students", title: "学生账号", crumb: "档案管理 / 学生账号" });
+
+      var content = document.getElementById("contentArea");
+      var page = 1;
+      var PAGESIZE = 5;
+
+      content.innerHTML =
+        '<div class="page-title">学生账号管理</div>' +
+        '<div class="card">' +
+          '<div class="toolbar" style="padding:16px 18px 0">' +
+            '<div class="input" style="display:flex;align-items:center;gap:8px;padding:4px 12px;max-width:300px">' +
+              '<span style="color:#97a3b4">🔍</span><input id="qAccount" placeholder="输入学号查询" style="border:none;outline:none;flex:1;font-size:14px">' +
+            '</div>' +
+            '<button class="btn" id="qBtn">查询</button>' +
+            '<div class="spacer"></div>' +
+            '<button class="btn btn-primary" id="addBtn">＋ 添加学生账号</button>' +
+          '</div>' +
+          '<div class="table-wrap" style="padding:0 6px">' +
+            '<table class="table"><thead><tr>' +
+              '<th>学号</th><th>头像</th><th>身份</th><th style="width:210px">操作</th>' +
+            '</tr></thead><tbody id="tbody"></tbody></table>' +
+          '</div>' +
+          '<div style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center">' +
+            '<span style="color:#97a3b4;font-size:12px">账号初始密码为 123456，添加后请提醒学生尽快修改。</span>' +
+            '<div style="display:flex;align-items:center;gap:8px">' +
+              '<button class="btn btn-sm" id="prevBtn">‹ 上一页</button>' +
+              '<span id="pageInfo" style="font-size:13px;color:#6b7a8f">第 1 页</span>' +
+              '<button class="btn btn-sm" id="nextBtn">下一页 ›</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      function load(p, onlyAccount) {
+        var params = { page: p };
+        if (onlyAccount) params.student_account = onlyAccount;
+        var tbody = document.getElementById("tbody");
+        tbody.innerHTML = '<tr><td colspan="4"><div class="loading">加载中…</div></td></tr>';
+        CAS.api.get("/api/admin/students", params).then(function (res) {
+          var list = res.data || [];
+          if (!list.length) {
+            tbody.innerHTML = '<tr><td colspan="4"><div class="empty"><div class="ico">📭</div>暂无学生账号</div></td></tr>';
+          } else {
+            tbody.innerHTML = list.map(function (it) {
+              var id = it["用户id"]; var acc = it["用户账号"]; var av = it["用户头像"]; var role = Number(it["用户权限"]);
+              return '<tr>' +
+                '<td><b>' + CAS.esc(acc) + '</b></td>' +
+                '<td><img class="avatar" src="' + CAS.avatarUrl(av) + '" onerror="this.onerror=null;this.src=CAS.avatarUrl(\'\')"></td>' +
+                '<td>' + (role === CAS.ROLE.ADMIN ? '<span class="badge badge-orange">管理员</span>' : '<span class="badge badge-green">学生</span>') + '</td>' +
+                '<td class="op">' +
+                  (role === CAS.ROLE.STUDENT
+                    ? '<button class="btn btn-link btn-sm" data-act="reset" data-acc="' + CAS.esc(acc) + '">重置密码</button>' +
+                      '<button class="btn btn-link btn-sm" data-act="del" data-acc="' + CAS.esc(acc) + '" style="color:#e5484d">删除</button>'
+                    : '<span style="color:#c0c8d4">—</span>') +
+                '</td></tr>';
+            }).join("");
+            bindActions();
+          }
+          // 分页状态
+          page = p;
+          document.getElementById("pageInfo").textContent = "第 " + page + " 页";
+          document.getElementById("prevBtn").disabled = page <= 1;
+          // 是否有下一页：整页满则可能还有
+          document.getElementById("nextBtn").disabled = list.length < PAGESIZE;
+        }).catch(function (e) {
+          if (e && e.status === 400) { tbody.innerHTML = '<tr><td colspan="4"><div class="empty">' + CAS.esc(e.message) + '</div></td></tr>'; }
+          else if (e && e.status === 404) { tbody.innerHTML = '<tr><td colspan="4"><div class="empty">暂无学生账号</div></td></tr>'; }
+          else CAS.handleErr(e);
+        });
+      }
+
+      function bindActions() {
+        var tbody = document.getElementById("tbody");
+        tbody.querySelectorAll("button[data-act]").forEach(function (b) {
+          var acc = b.getAttribute("data-acc");
+          var act = b.getAttribute("data-act");
+          b.onclick = function () {
+            if (act === "reset") resetPwd(acc);
+            else if (act === "del") delAccount(acc);
+          };
+        });
+      }
+
+      function resetPwd(acc) {
+        CAS.confirmBox("重置密码", "将把账号 <b>" + CAS.esc(acc) + "</b> 的密码重置为默认密码 <b>123456</b>，确定继续吗？", function () {
+          // 后端该路由以 query 参数 user_account 定位账号，路径中的 id 段仅作占位
+          CAS.api.put("/api/admin/students/0/reset-password?user_account=" + encodeURIComponent(acc), {}).then(function () {
+            CAS.ok("密码已重置为 123456");
+          }).catch(CAS.handleErr);
+        }, { okText: "重置" });
+      }
+
+      function delAccount(acc) {
+        CAS.confirmBox("删除账号", "删除账号 <b>" + CAS.esc(acc) + "</b> 将同步删除其档案，此操作不可恢复。确定删除吗？", function () {
+          CAS.api.del("/api/admin/students", { user_account: acc }).then(function () { CAS.ok("删除成功"); load(page); }).catch(CAS.handleErr);
+        }, { okText: "删除" });
+      }
+
+      document.getElementById("prevBtn").onclick = function () { if (page > 1) load(page - 1); };
+      document.getElementById("nextBtn").onclick = function () { load(page + 1); };
+      document.getElementById("qBtn").onclick = function () {
+        var q = document.getElementById("qAccount").value.trim();
+        if (q) { load(1, q); } else { load(1); }
+      };
+
+      document.getElementById("addBtn").onclick = function () {
+        CAS.openModal({
+          title: "添加学生账号", okText: "添加", cancelText: "取消",
+          content:
+            '<div class="field"><label>学号 <span class="req">*</span></label>' +
+            '<input class="input" id="newAccount" placeholder="请输入学生学号（将作为登录账号）"></div>' +
+            '<p style="color:#97a3b4;font-size:12px">添加成功后账号密码默认为 <b>123456</b>，身份为学生。添加账号后请到「档案管理」为其录入档案信息。</p>',
+          onOk: function (h) {
+            var acc = document.getElementById("newAccount").value.trim();
+            if (!acc) return CAS.err("请输入学号");
+            h.btn.disabled = true;
+            CAS.api.post("/api/admin/students?account=" + encodeURIComponent(acc), {}).then(function () {
+              CAS.ok("账号添加成功（初始密码 123456）"); h.done(); load(1);
+            }).catch(function (e) { CAS.handleErr(e); h.btn.disabled = false; });
+          }
+        });
+      };
+
+      load(1);
+    })();
+  </script>
+</body>
+</html>
